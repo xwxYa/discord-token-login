@@ -1,10 +1,10 @@
 {
   "manifest_version": 3,
   "name": "Discord Token Login",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "WiLuX",
   "homepage_url": "https://github.com/xwxYa/discord-token-login",
-  "description": "A browser extension that allows you to login your discord accounts with one click.",
+  "description": "Switch between Discord accounts with one click.",
   "permissions": [
     "tabs",
     "downloads",

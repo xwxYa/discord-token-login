@@ -500,7 +500,7 @@ ctxGrp.addEventListener("click", e => {
     importTargetGroup = g.name;
     $("#importModalTitle").textContent = "Import to " + g.name;
     $("#importText").value = "";
-    /* Firefox / Zen 下文件选择弹窗会直接关闭扩展 popup，因此仅显示粘贴 JSON */
+    /* Firefox 下文件选择弹窗会直接关闭扩展 popup，因此仅显示粘贴 JSON */
     $("#importFileRow").hidden = IS_FIREFOX;
     openModal($("#importModal"));
   }
