@@ -8,8 +8,9 @@
   "private": true,
   "scripts": {
     "dev": "gulp watch",
-    "build:chromium": "gulp build",
-    "clean": "gulp cleanBuild",
+    "build": "node build.mjs",
+    "build:chromium": "node build.mjs",
+    "clean": "node -e \"require('fs').rmSync('build',{recursive:true,force:true})\"",
     "release": "node release.mjs"
   },
   "dependencies": {

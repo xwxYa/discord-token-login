@@ -1,67 +1,134 @@
-
-/* ============================================================
-   demo 逻辑（没有取色引擎，颜色全在 CSS 里写死）
-   ============================================================ */
 const ICON_USER = '<svg viewBox="0 0 16 16"><path d="M11 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"/><path fill-rule="evenodd" d="M0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8zm8-7a7 7 0 0 0-5.468 11.37C3.242 11.226 4.805 10 8 10s4.757 1.225 5.468 2.37A7 7 0 0 0 8 1z"/></svg>';
+const DISCORD_ORIGIN = "https://discord.com/*";
+const CACHE_KEY = "dtl_ui_cache_v1";
+const IS_FIREFOX = /Firefox/i.test(navigator.userAgent);
 
-/* 兜底头像色相族，跟主色同族（#0B57D0 的 HSL 色相 = 217°） */
-const AV_HUE = 217;
+const AV_COLORS = ["#5865F2", "#3BA55D", "#FAA61A", "#EB459E", "#ED4245", "#4E5D94"];
 
 function genAvatar(seed) {
   let h = 0;
-  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) % 360;
-  const a = (AV_HUE + (h % 40) - 20 + 360) % 360, b = (a + 34) % 360;
+  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+  const bg = AV_COLORS[h % AV_COLORS.length];
   const initial = (seed.trim()[0] || "?").toUpperCase();
   const svg =
-    '<svg xmlns="http://www.w3.org/2000/svg" width="88" height="88">' +
-    '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">' +
-    '<stop offset="0" stop-color="hsl(' + a + ',72%,58%)"/>' +
-    '<stop offset="1" stop-color="hsl(' + b + ',66%,44%)"/></linearGradient></defs>' +
-    '<rect width="88" height="88" rx="44" fill="url(#g)"/>' +
-    '<text x="44" y="57" font-family="system-ui,sans-serif" font-size="38" font-weight="700" ' +
-    'fill="rgba(255,255,255,.94)" text-anchor="middle">' + initial + '</text></svg>';
+    '<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72">' +
+    '<rect width="72" height="72" rx="36" fill="' + bg + '"/>' +
+    '<text x="36" y="46" font-family="system-ui,sans-serif" font-size="30" font-weight="600" ' +
+    'fill="#ffffff" text-anchor="middle">' + initial + "</text></svg>";
   return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
 }
 
-/* ============================================================
-   Token Login — 扩展 popup
-   设计/动效来自 design/demo-material.html（已过三轮审查 + 像素级验证）
-   ============================================================ */
-document.body.classList.remove("preload");
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
-/* ---------- 状态（持久化在 chrome.storage.local） ---------- */
 let groups = [];
 let selectedgroup = null;
+let storageReady = false;
+let lastRenderSig = "";
+
+/* 轻量 UI 快照：仅存展示元数据（不存 token），用于第 0 帧同步渲染消除空壳闪烁 */
+function buildUiSnapshot(list, sel) {
+  return {
+    selected: sel,
+    groups: list.map(g => ({
+      name: g.name,
+      accounts: (g.accounts || []).map(a => ({ name: a.name, image: a.image || "" })),
+    })),
+  };
+}
+
+function writeUiCache() {
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify(buildUiSnapshot(groups, selectedgroup)));
+  } catch (e) {}
+}
+
+function readUiCache() {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.groups)) return null;
+    return parsed;
+  } catch (e) {
+    return null;
+  }
+}
 
 function save() {
-	chrome.storage.local.set({ Group: groups, Selected: selectedgroup });
+  chrome.storage.local.set({ Group: groups, Selected: selectedgroup });
+  writeUiCache();
 }
 
-/* 点账号卡片 = 把该 token 送进当前 Discord 标签页登录 */
+/* ---------- Firefox MV3 host_permissions 检查与引导 ---------- */
+function checkHostPermission() {
+  if (!chrome.permissions || !chrome.permissions.contains) return;
+  chrome.permissions.contains({ origins: [DISCORD_ORIGIN] }, granted => {
+    const bar = $("#permBar");
+    if (bar) bar.hidden = !!granted;
+  });
+}
+
+function requestHostPermission(cb) {
+  if (!chrome.permissions || !chrome.permissions.request) return cb && cb(true);
+  chrome.permissions.request({ origins: [DISCORD_ORIGIN] }, granted => {
+    const bar = $("#permBar");
+    if (bar && granted) bar.hidden = true;
+    if (cb) cb(!!granted);
+  });
+}
+
+$("#grantPermBtn").addEventListener("click", () => {
+  requestHostPermission(granted => {
+    if (granted) toast("Permission granted");
+    else toast("Permission denied", true);
+  });
+});
+
+/* ---------- 登录：把 token 发送给当前 Discord 标签页 ---------- */
 function messageContent(token, accountindex) {
-	chrome.tabs.query(
-		{ active: true, currentWindow: true, url: ["*://discord.com/*"] },
-		function (tabs) {
-			if (tabs[0] == null) return toast("Login Error", true);
-			chrome.tabs.sendMessage(tabs[0].id, { message: "login", token: token }, () => {
-				/* 两种 lastError 要分开：
-				   "Receiving end does not exist" = 内容脚本不在（扩展刚重载、标签页没刷新）→ 真失败
-				   "message port closed before a response was received" = 脚本收到了但没调 sendResponse → 其实成功了 */
-				const err = chrome.runtime.lastError;
-				if (err && /Receiving end does not exist/i.test(err.message || "")) return toast("Reload Discord Tab", true);
-				const g = groups.find((x) => x.name === selectedgroup);
-				if (g && g.accounts[accountindex]) {
-					g.accounts[accountindex].lastlogin = Date.now();
-					save();
-				}
-			});
-		},
-	);
+  chrome.tabs.query(
+    { active: true, currentWindow: true, url: ["*://discord.com/*"] },
+    tabs => {
+      if (!tabs || !tabs[0]) return toast("Open Discord tab first", true);
+      chrome.tabs.sendMessage(tabs[0].id, { message: "login", token }, () => {
+        const err = chrome.runtime.lastError;
+        if (err && /Receiving end does not exist/i.test(err.message || "")) {
+          return toast("Reload Discord tab", true);
+        }
+        const g = groups.find(x => x.name === selectedgroup);
+        if (g && g.accounts[accountindex]) {
+          g.accounts[accountindex].lastlogin = Date.now();
+          save();
+        }
+        window.close();
+      });
+    },
+  );
 }
 
+/* ---------- 渲染 ---------- */
+function avatarFallback() {
+  const s = document.createElement("span");
+  s.className = "avatar fallback";
+  s.innerHTML = ICON_USER;
+  return s;
+}
 
-const $  = (s, r = document) => r.querySelector(s);
-const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+function avatarImg(src) {
+  const im = document.createElement("img");
+  im.className = "avatar";
+  im.alt = "";
+  im.draggable = false;
+  im.decoding = "sync";
+  im.addEventListener("error", () => im.replaceWith(avatarFallback()));
+  im.src = src;
+  return im;
+}
+
+function avatarEl(image) {
+  return typeof image === "string" && image !== "" ? avatarImg(image) : avatarFallback();
+}
 
 function renderGroups() {
   const box = $("#groups");
@@ -70,149 +137,165 @@ function renderGroups() {
     const b = document.createElement("button");
     b.className = "rail-group" + (g.name === selectedgroup ? " active" : "");
     b.dataset.group = g.name;
-    b.dataset.tip = g.name + " · " + g.accounts.length;
+    b.dataset.tip = g.name + " (" + g.accounts.length + ")";
     b.draggable = true;
     b.innerHTML =
-      '<span class="indicator"></span><span class="bg"></span>' +
-      '<span class="label">' + g.name.slice(0, 1).toUpperCase() + "</span>";
+      '<span class="indicator"></span>' +
+      '<span class="label"></span>';
+    b.querySelector(".label").textContent = g.name.slice(0, 1).toUpperCase();
     box.appendChild(b);
   });
 }
 
-/* 头像：非空字符串 → <img>；缺失或坏链 → .avatar.fallback + ICON_USER */
-function avatarFallback() {
-  const s = document.createElement("span");
-  s.className = "avatar fallback";
-  s.innerHTML = ICON_USER;
-  return s;
-}
-function avatarImg(src) {
-  const im = document.createElement("img");
-  im.className = "avatar";
-  im.alt = "";
-  im.draggable = false; /* 否则拖到的是图片，不是卡片 */
-  im.addEventListener("error", () => im.replaceWith(avatarFallback()));
-  im.src = src;
-  return im;
-}
-function avatarEl(image) {
-  return typeof image === "string" && image !== "" ? avatarImg(image) : avatarFallback();
-}
-
-function renderAccounts(noAnim) {
+function renderAccounts() {
   const box = $("#accounts");
-  box.classList.toggle("no-anim", !!noAnim);
   box.innerHTML = "";
   const g = groups.find(x => x.name === selectedgroup);
+  $("#groupTitle").textContent = g ? g.name : "No Group";
+  $("#groupCount").textContent = g ? String(g.accounts.length) : "0";
+
   if (!g || !g.accounts.length) {
-    box.innerHTML = '<div class="empty">' + ICON_USER + "<span>No accounts yet</span></div>";
+    box.innerHTML = '<div class="empty">' + ICON_USER + "<span>No accounts in this group</span></div>";
     return;
   }
+
+  const frag = document.createDocumentFragment();
   g.accounts.forEach((a, i) => {
     const el = document.createElement("div");
     el.className = "account";
     el.dataset.index = i;
     el.draggable = true;
-    el.style.animationDelay = (i * 45) + "ms";
-    el.innerHTML =
-      '<span class="bg"></span>' +
-      '<div class="meta"><span class="name"></span></div>';
-    el.querySelector(".name").textContent = a.name;
-    /* 头像节点用 DOM 属性赋值，不把 URL 拼进 innerHTML 字符串 */
-    el.insertBefore(avatarEl(a.image), el.querySelector(".meta"));
-    box.appendChild(el);
+    el.appendChild(avatarEl(a.image));
+    const name = document.createElement("span");
+    name.className = "name";
+    name.textContent = a.name;
+    el.appendChild(name);
+    frag.appendChild(el);
   });
-  /* 落点指示线放在 #accounts 里面，才会跟着列表一起滚动 */
+
   const line = document.createElement("div");
   line.className = "drop-line";
   line.id = "dropLine";
-  box.appendChild(line);
+  frag.appendChild(line);
+  box.appendChild(frag);
 }
 
-function render(noAnim) { renderGroups(); renderAccounts(noAnim); }
+function render(force) {
+  const sig = JSON.stringify(buildUiSnapshot(groups, selectedgroup));
+  if (!force && sig === lastRenderSig) return;
+  lastRenderSig = sig;
+  renderGroups();
+  renderAccounts();
+}
 
+/* ---------- Modal 管理 ---------- */
 const overlay = $("#overlay");
-/* 关闭清理统一走这里：清空输入 + 重新 inert（隐藏弹窗不可聚焦）+ 复位编辑索引 */
+let accEditIndex = null;
+let accEditGroup = null;
+let importTargetGroup = null;
+
 function resetModal(m) {
-  m.querySelectorAll("input").forEach(i => { i.value = ""; });
+  m.querySelectorAll("input, textarea").forEach(i => { i.value = ""; });
   m.setAttribute("inert", "");
-  accEditIndex = null;
-  accEditGroup = null;
+  if (m.id === "accountModal") {
+    accEditIndex = null;
+    accEditGroup = null;
+  } else if (m.id === "importModal") {
+    importTargetGroup = null;
+  }
 }
-/* 弹窗打开时隔离背景：.topbar / .layout 是弹窗与 overlay 的兄弟节点，
-   里面装着 rail 与 content，加 inert 后背景不可聚焦、不可点击 */
+
 function setBackdropInert(on) {
-  [".topbar", ".layout"].forEach(sel => {
+  [".rail", ".main"].forEach(sel => {
     const el = $(sel);
     if (!el) return;
-    if (on) el.setAttribute("inert", ""); else el.removeAttribute("inert");
+    if (on) el.setAttribute("inert", "");
+    else el.removeAttribute("inert");
   });
 }
+
 function openModal(m) {
-  $$(".modal").forEach(x => { x.classList.remove("active"); if (x !== m) x.setAttribute("inert", ""); });
+  $$(".modal").forEach(x => {
+    x.classList.remove("active");
+    if (x !== m) x.setAttribute("inert", "");
+  });
   setBackdropInert(true);
   m.removeAttribute("inert");
   m.classList.add("active");
   overlay.classList.add("active");
-  setTimeout(() => { const i = m.querySelector("input"); if (i) i.focus(); }, 120);
+  const focusEl = m.querySelector("input, textarea");
+  if (focusEl) focusEl.focus();
 }
+
 function closeModal(m) {
   if (!m) return;
   m.classList.remove("active");
   resetModal(m);
-  if (!$(".modal.active")) { overlay.classList.remove("active"); setBackdropInert(false); }
-}
-function closeAll() {
-  $$(".modal").forEach(m => { m.classList.remove("active"); resetModal(m); });
-  if (!$(".modal.active")) setBackdropInert(false);
+  if (!$(".modal.active")) {
+    overlay.classList.remove("active");
+    setBackdropInert(false);
+  }
 }
 
-$("#openGroupModal").onclick = () => openModal($("#groupModal"));
-/* 账号弹窗：新增 / 编辑共用一套表单 */
-let accEditIndex = null;
-let accEditGroup = null;
+function closeAll() {
+  $$(".modal").forEach(m => {
+    m.classList.remove("active");
+    resetModal(m);
+  });
+  overlay.classList.remove("active");
+  setBackdropInert(false);
+}
+
 function fillAccountForm(a) {
   const isEdit = a !== null;
-  $("#accModalTitle").innerHTML = (isEdit ? "EDIT" : "ADD") + " <em>ACCOUNT</em>";
+  $("#accModalTitle").textContent = isEdit ? "Edit Account" : "Add Account";
   $("#confirmAccount").textContent = isEdit ? "Save Changes" : "Add Account";
   $("#accName").value = isEdit ? a.name : "";
-  /* image 可能缺失或非字符串，先归一化再判断，避免 startsWith 抛 TypeError */
   const img = isEdit && typeof a.image === "string" ? a.image : "";
   $("#accImage").value = img && !img.startsWith("data:") ? img : "";
   $("#accToken").value = isEdit ? (a.token || "") : "";
   updatePreview();
 }
-$("#openAccountModal").onclick = () => { accEditIndex = null; accEditGroup = null; fillAccountForm(null); openModal($("#accountModal")); };
+
+$("#openGroupModal").onclick = () => openModal($("#groupModal"));
+$("#openAccountModal").onclick = () => {
+  accEditIndex = null;
+  accEditGroup = null;
+  fillAccountForm(null);
+  openModal($("#accountModal"));
+};
 $$("[data-close]").forEach(b => b.addEventListener("click", () => closeModal(b.closest(".modal"))));
-overlay.addEventListener("click", () => { closeAll(); overlay.classList.remove("active"); });
+overlay.addEventListener("click", closeAll);
 document.addEventListener("keydown", e => {
-  if (e.key === "Escape") { closeAll(); closeCtx(); overlay.classList.remove("active"); }
+  if (e.key === "Escape") {
+    closeAll();
+    closeCtx();
+  }
 });
 
+/* ---------- Toast ---------- */
 function toast(text, err) {
   const t = document.createElement("div");
   t.className = "toast" + (err ? " err" : "");
   t.textContent = text;
   $("#toasts").appendChild(t);
-  setTimeout(() => { t.classList.add("out"); setTimeout(() => t.remove(), 240); }, 1800);
+  setTimeout(() => t.remove(), 1900);
 }
 
-/* 建组：原版这里漏了 closeModal */
+/* ---------- 建组 ---------- */
 $("#confirmGroup").onclick = () => {
   const name = $("#groupName").value.trim();
-  if (!name) return toast("Enter Group Name", true);
-  if (groups.some(g => g.name === name)) return toast("Group Already Exist", true);
+  if (!name) return toast("Enter group name", true);
+  if (groups.some(g => g.name === name)) return toast("Group already exists", true);
   groups.push({ name, accounts: [] });
   selectedgroup = name;
   save();
-  render();
+  render(true);
   closeModal($("#groupModal"));
-  toast("Group Created");
-  const btn = $('.rail-group[data-group="' + CSS.escape(name) + '"]');
-  if (btn) btn.classList.add("pop");
+  toast("Group created");
 };
 
-/* 真·Discord 头像读取 */
+/* ---------- 拉取 Discord 头像与当前标签页 Token ---------- */
 async function fetchDiscordAvatar(token) {
   const res = await fetch("https://discord.com/api/v10/users/@me", {
     headers: { Authorization: token, "Content-Type": "application/json" },
@@ -229,10 +312,11 @@ async function fetchDiscordAvatar(token) {
 
 $("#fetchAvatar").addEventListener("click", async () => {
   const token = $("#accToken").value.trim();
-  if (!token) return toast("Enter the token first", true);
+  if (!token) return toast("Enter token first", true);
   const btn = $("#fetchAvatar");
   const label = btn.textContent;
-  btn.disabled = true; btn.textContent = "Fetching…";
+  btn.disabled = true;
+  btn.textContent = "Fetching…";
   try {
     const { name, url } = await fetchDiscordAvatar(token);
     if (!$("#accName").value.trim()) $("#accName").value = name;
@@ -242,35 +326,46 @@ $("#fetchAvatar").addEventListener("click", async () => {
   } catch (e) {
     toast("Failed: " + e.message, true);
   } finally {
-    btn.disabled = false; btn.textContent = label;
+    btn.disabled = false;
+    btn.textContent = label;
   }
 });
 
-/* 从当前 Discord 标签页读出已登录账号的 token */
 $("#fetchToken").addEventListener("click", () => {
   const btn = $("#fetchToken");
   const label = btn.textContent;
-  btn.disabled = true; btn.textContent = "Reading…";
+  btn.disabled = true;
+  btn.textContent = "Reading…";
   chrome.tabs.query({ active: true, currentWindow: true, url: ["*://discord.com/*"] }, tabs => {
-    if (!tabs[0]) { btn.disabled = false; btn.textContent = label; return toast("Login Error", true); }
+    if (!tabs || !tabs[0]) {
+      btn.disabled = false;
+      btn.textContent = label;
+      return toast("Open Discord tab first", true);
+    }
     chrome.tabs.sendMessage(tabs[0].id, { message: "readtoken" }, res => {
-      btn.disabled = false; btn.textContent = label;
+      btn.disabled = false;
+      btn.textContent = label;
       const err = chrome.runtime.lastError;
-      if (err || !res || !res.token) return toast("No Token Found", true);
+      if (err || !res || !res.token) return toast("No token found", true);
       $("#accToken").value = res.token;
-      $("#fetchAvatar").click(); /* token 到手了，顺手把名字和头像也拉回来 */
+      $("#fetchAvatar").click();
     });
   });
 });
 
 function updatePreview() {
   const name = $("#accName").value.trim();
-  const url  = $("#accImage").value.trim();
+  const url = $("#accImage").value.trim();
   const p = $("#avatarPreview");
   const src = url || (name ? genAvatar(name) : "");
   p.innerHTML = "";
-  if (src) { p.classList.add("has"); p.appendChild(avatarImg(src)); }
-  else { p.classList.remove("has"); p.appendChild(avatarFallback()); }
+  if (src) {
+    p.classList.add("has");
+    p.appendChild(avatarImg(src));
+  } else {
+    p.classList.remove("has");
+    p.appendChild(avatarFallback());
+  }
 }
 $("#accName").addEventListener("input", updatePreview);
 $("#accImage").addEventListener("input", updatePreview);
@@ -279,17 +374,16 @@ $("#confirmAccount").onclick = () => {
   const name = $("#accName").value.trim();
   const image = $("#accImage").value.trim();
   const token = $("#accToken").value.trim();
-  if (!name || !token) return toast("Please Fill The Required Areas", true);
+  if (!name || !token) return toast("Fill in name and token", true);
   const isEdit = accEditIndex !== null;
-  /* 编辑写回“打开弹窗时那一组”（accEditGroup），而不是当前选中组 */
   const g = groups.find(x => x.name === (isEdit ? accEditGroup : selectedgroup));
   if (!g) return toast("Select a group first", true);
-  /* 同一个 token 不能在同一个组里出现两次（编辑时跳过自己） */
-  if (g.accounts.some((a, i) => i !== accEditIndex && a.token === token)) return toast("Account Already Exist", true);
+  if (g.accounts.some((a, i) => i !== accEditIndex && a.token === token)) {
+    return toast("Account already exists", true);
+  }
   if (isEdit) {
     const a = g.accounts[accEditIndex];
-    /* 账号取不到（如编辑期间被删）：报错并保持弹窗开着，不抛异常、不静默成功 */
-    if (!a) return toast("Account Not Found", true);
+    if (!a) return toast("Account not found", true);
     a.name = name;
     a.token = token;
     a.image = image || genAvatar(name);
@@ -299,9 +393,9 @@ $("#confirmAccount").onclick = () => {
   accEditIndex = null;
   accEditGroup = null;
   save();
-  render();
+  render(true);
   closeModal($("#accountModal"));
-  toast(isEdit ? "Account Updated" : "Account Added");
+  toast(isEdit ? "Account updated" : "Account added");
 };
 
 $("#groups").addEventListener("click", e => {
@@ -309,11 +403,13 @@ $("#groups").addEventListener("click", e => {
   if (!b || b.dataset.group === selectedgroup) return;
   selectedgroup = b.dataset.group;
   save();
-  render();
+  render(true);
 });
 
-/* ---------- 右键菜单：账号 Update/Delete，组 Import/Export/Delete（跟原版一致） ---------- */
-const ctxAcc = $("#accCtx"), ctxGrp = $("#grpCtx");
+/* ---------- 右键菜单 ---------- */
+const ctxAcc = $("#accCtx");
+const ctxGrp = $("#grpCtx");
+const fileInput = $("#fileInput");
 let ctxTarget = null;
 
 function closeCtx() {
@@ -321,13 +417,15 @@ function closeCtx() {
   ctxGrp.classList.remove("show");
   ctxTarget = null;
 }
+
 function openCtx(menu, x, y, target) {
   closeCtx();
   ctxTarget = target;
   menu.classList.add("show");
-  const p = $("#popup").getBoundingClientRect(), pad = 10;
+  const p = $("#popup").getBoundingClientRect();
+  const pad = 8;
   menu.style.left = Math.max(pad, Math.min(x, p.width - menu.offsetWidth - pad)) + "px";
-  menu.style.top  = Math.max(pad, Math.min(y, p.height - menu.offsetHeight - pad)) + "px";
+  menu.style.top = Math.max(pad, Math.min(y, p.height - menu.offsetHeight - pad)) + "px";
 }
 
 $("#accounts").addEventListener("contextmenu", e => {
@@ -346,19 +444,17 @@ $("#groups").addEventListener("contextmenu", e => {
   openCtx(ctxGrp, e.clientX - p.left, e.clientY - p.top, { name: b.dataset.group });
 });
 
-/* 组 Import：只收数组；逐项归一化；坏输入返回 null，调用方不得改动原数据 */
 function normalizeAccounts(list) {
   if (!Array.isArray(list)) return null;
   const out = [];
   for (const raw of list) {
-    if (!raw || typeof raw !== "object" || Array.isArray(raw)) continue; /* 过滤非对象项 */
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) continue;
     const name = typeof raw.name === "string" && raw.name !== "" ? raw.name : "Unnamed";
     const token = typeof raw.token === "string" ? raw.token : "";
     const image = typeof raw.image === "string" && raw.image !== "" ? raw.image : genAvatar(name);
     const lastlogin = typeof raw.lastlogin === "number" ? raw.lastlogin : null;
     out.push({ name, image, token, lastlogin });
   }
-  /* 非空数组里一项都没留下 → 视为失败，别把整组静默清空 */
   if (list.length && !out.length) return null;
   return out;
 }
@@ -369,7 +465,7 @@ ctxAcc.addEventListener("click", e => {
   const g = groups.find(x => x.name === selectedgroup);
   const i = ctxTarget.index;
   closeCtx();
-  if (!g || !g.accounts[i]) return toast("Account Not Found", true);
+  if (!g || !g.accounts[i]) return toast("Account not found", true);
   if (act === "update") {
     accEditIndex = i;
     accEditGroup = selectedgroup;
@@ -378,8 +474,8 @@ ctxAcc.addEventListener("click", e => {
   } else if (act === "delete") {
     g.accounts.splice(i, 1);
     save();
-    render();
-    toast("Account Deleted");
+    render(true);
+    toast("Account deleted");
   }
 });
 
@@ -388,54 +484,80 @@ ctxGrp.addEventListener("click", e => {
   if (!act || !ctxTarget) return;
   const g = groups.find(x => x.name === ctxTarget.name);
   closeCtx();
-  if (!g) return toast("Group Not Found", true);
+  if (!g) return toast("Group not found", true);
   if (act === "delete") {
-    if (g.name === selectedgroup) return toast("You can't delete active group.", true);
+    if (g.name === selectedgroup) return toast("Cannot delete active group", true);
     groups = groups.filter(x => x !== g);
     save();
-    render();
-    toast("Group Deleted");
+    render(true);
+    toast("Group deleted");
   } else if (act === "export") {
     const blob = new Blob([JSON.stringify(g.accounts, null, 2)], { type: "application/json" });
-    chrome.downloads.download({ url: URL.createObjectURL(blob), filename: g.name + ".json" });
-    toast("Group Exported");
+    const url = URL.createObjectURL(blob);
+    chrome.downloads.download({ url, filename: g.name + ".json" }, () => {
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    });
+    toast("Group exported");
   } else if (act === "import") {
-    fileInput.value = "";
-    fileInput.onchange = () => {
-      const f = fileInput.files[0];
-      if (!f) return;
-      const rd = new FileReader();
-      rd.onload = () => {
-        let parsed;
-        try { parsed = JSON.parse(rd.result); }
-        catch (err) { return toast("Invalid JSON", true); }
-        const accounts = normalizeAccounts(parsed);
-        if (!accounts) return toast("Invalid JSON", true);
-        /* 闭包里的 g 可能在读文件期间已被删除，按组名重新查一次再写 */
-        const target = groups.find(x => x.name === g.name);
-        if (!target) return toast("Group Not Found", true);
-        target.accounts = accounts;
-        save();
-        render();
-        toast("Group Imported");
-      };
-      rd.readAsText(f);
-    };
-    fileInput.click();
+    importTargetGroup = g.name;
+    $("#importModalTitle").textContent = "Import to " + g.name;
+    $("#importText").value = "";
+    /* Firefox / Zen 下文件选择弹窗会直接关闭扩展 popup，因此仅显示粘贴 JSON */
+    $("#importFileRow").hidden = IS_FIREFOX;
+    openModal($("#importModal"));
   }
 });
 
-document.addEventListener("click", e => { if (!(e.target instanceof Element) || !e.target.closest(".ctxmenu")) closeCtx(); });
-document.addEventListener("contextmenu", e => { if (!(e.target instanceof Element) || !e.target.closest(".account,.rail-group")) closeCtx(); });
+$("#pickImportFile").addEventListener("click", () => {
+  fileInput.value = "";
+  fileInput.onchange = () => {
+    const f = fileInput.files[0];
+    if (!f) return;
+    const rd = new FileReader();
+    rd.onload = () => { $("#importText").value = String(rd.result || ""); };
+    rd.readAsText(f);
+  };
+  fileInput.click();
+});
+
+$("#confirmImport").addEventListener("click", () => {
+  const raw = $("#importText").value.trim();
+  if (!raw) return toast("Paste JSON first", true);
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (err) {
+    return toast("Invalid JSON", true);
+  }
+  const accounts = normalizeAccounts(parsed);
+  if (!accounts) return toast("Invalid JSON array", true);
+  const target = groups.find(x => x.name === importTargetGroup);
+  if (!target) return toast("Group not found", true);
+  target.accounts = accounts;
+  save();
+  render(true);
+  closeModal($("#importModal"));
+  toast("Imported " + accounts.length + " accounts");
+});
+
+document.addEventListener("click", e => {
+  if (!(e.target instanceof Element) || !e.target.closest(".ctxmenu")) closeCtx();
+});
+document.addEventListener("contextmenu", e => {
+  if (!(e.target instanceof Element) || !e.target.closest(".account,.rail-group")) closeCtx();
+});
 $("#accounts").addEventListener("scroll", closeCtx);
 window.addEventListener("blur", closeCtx);
 
-/* ---------- 点账号卡片 → 用该 token 登录 ---------- */
+/* ---------- 点击账号登录 ---------- */
 $("#accounts").addEventListener("click", e => {
-  /* 拖拽结束后浏览器可能补一次 click，吞掉，否则会误登录 */
-  if (dragGuard) { dragGuard = false; return; }
+  if (dragGuard) {
+    dragGuard = false;
+    return;
+  }
   const card = e.target.closest(".account");
   if (!card) return;
+  if (!storageReady) return;
   const g = groups.find(x => x.name === selectedgroup);
   const i = +card.dataset.index;
   const a = g && g.accounts[i];
@@ -443,14 +565,16 @@ $("#accounts").addEventListener("click", e => {
   messageContent(a.token, i);
 });
 
-/* ============================================================
-   拖拽排序
-   - 账号在列表内拖  → 改顺序
-   - 账号拖到左侧组  → 换组（套用同一套去重规则）
-   - 组在左侧内拖    → 改组顺序
-   ============================================================ */
-let drag = null;       /* { kind:"account"|"group", group, index } */
-let dragGuard = false; /* 拖拽刚结束 → 吞掉紧随其后的那次 click */
+/* ---------- 拖拽排序 ---------- */
+let drag = null;
+let dragGuard = false;
+let dragGuardTimer = 0;
+
+function armDragGuard() {
+  dragGuard = true;
+  clearTimeout(dragGuardTimer);
+  dragGuardTimer = setTimeout(() => { dragGuard = false; }, 80);
+}
 
 function endDrag() {
   drag = null;
@@ -461,7 +585,6 @@ function endDrag() {
   $(".rail").classList.remove("acc-dragging");
 }
 
-/* 落点下标 = “插到第几个之前”：拿鼠标 Y 跟每个元素的中线比 */
 function dropIndexAt(container, sel, clientY) {
   const els = $$(sel, container);
   for (let i = 0; i < els.length; i++) {
@@ -470,35 +593,44 @@ function dropIndexAt(container, sel, clientY) {
   }
   return els.length;
 }
+
 function nearestGroup(clientY) {
   const els = $$(".rail-group", $("#groups"));
   if (!els.length) return null;
-  let best = els[0], bd = Infinity;
+  let best = els[0];
+  let bd = Infinity;
   els.forEach(el => {
     const r = el.getBoundingClientRect();
     const d = Math.abs(clientY - (r.top + r.height / 2));
-    if (d < bd) { bd = d; best = el; }
+    if (d < bd) {
+      bd = d;
+      best = el;
+    }
   });
   return best;
 }
+
 function showDropLine(index) {
   const line = $("#dropLine");
   if (!line) return;
   const cards = $$(".account", $("#accounts"));
-  let y = 12;
+  let y = 8;
   if (cards.length) {
-    if (index < cards.length) y = cards[index].offsetTop - 5;
-    else { const last = cards[cards.length - 1]; y = last.offsetTop + last.offsetHeight + 5; }
+    if (index < cards.length) y = cards[index].offsetTop - 2;
+    else {
+      const last = cards[cards.length - 1];
+      y = last.offsetTop + last.offsetHeight + 1;
+    }
   }
   line.style.top = y + "px";
   line.classList.add("show");
 }
+
 function markTarget(el) {
   $$(".drop-target").forEach(x => x.classList.remove("drop-target"));
   if (el) el.classList.add("drop-target");
 }
 
-/* ---------- 账号 ---------- */
 $("#accounts").addEventListener("dragstart", e => {
   const card = e.target.closest(".account");
   if (!card || !groups.some(x => x.name === selectedgroup)) return;
@@ -506,24 +638,26 @@ $("#accounts").addEventListener("dragstart", e => {
   card.classList.add("dragging");
   $(".rail").classList.add("acc-dragging");
   e.dataTransfer.effectAllowed = "move";
-  e.dataTransfer.setData("text/plain", selectedgroup); /* Chrome 必须 setData 才肯拖 */
+  e.dataTransfer.setData("text/plain", selectedgroup);
 });
+
 $("#accounts").addEventListener("dragover", e => {
   if (!drag || drag.kind !== "account") return;
   e.preventDefault();
   e.dataTransfer.dropEffect = "move";
   showDropLine(dropIndexAt($("#accounts"), ".account", e.clientY));
 });
+
 $("#accounts").addEventListener("drop", e => {
   if (!drag || drag.kind !== "account") return;
   e.preventDefault();
   armDragGuard();
   const to = dropIndexAt($("#accounts"), ".account", e.clientY);
-  const d = drag; endDrag();
+  const d = drag;
+  endDrag();
   moveAccount(d.group, d.index, d.group, to);
 });
 
-/* ---------- 左侧：账号换组 + 组排序 ---------- */
 $("#groups").addEventListener("dragstart", e => {
   const el = e.target.closest(".rail-group");
   if (!el) return;
@@ -532,11 +666,15 @@ $("#groups").addEventListener("dragstart", e => {
   e.dataTransfer.effectAllowed = "move";
   e.dataTransfer.setData("text/plain", el.dataset.group);
 });
+
 $("#groups").addEventListener("dragover", e => {
   if (!drag) return;
   if (drag.kind === "account") {
     const el = nearestGroup(e.clientY);
-    if (!el || el.dataset.group === drag.group) { markTarget(null); return; }
+    if (!el || el.dataset.group === drag.group) {
+      markTarget(null);
+      return;
+    }
     e.preventDefault();
     e.dataTransfer.dropEffect = "move";
     markTarget(el);
@@ -546,6 +684,7 @@ $("#groups").addEventListener("dragover", e => {
     markTarget(nearestGroup(e.clientY));
   }
 });
+
 $("#groups").addEventListener("drop", e => {
   if (!drag) return;
   e.preventDefault();
@@ -562,34 +701,29 @@ $("#groups").addEventListener("drop", e => {
   }
 });
 
-/* 拖拽收尾。
-   坑：drop 后 render() 会把被拖的元素从 DOM 里摘掉，而 dragend 是在那个
-   已脱壳的元素上派发的 —— 冒泡不到 document。所以 drop 分支里必须自己上锁，
-   不能只靠下面这个监听器。 */
-let dragGuardTimer = 0;
-function armDragGuard() {
-  dragGuard = true;
-  clearTimeout(dragGuardTimer);
-  dragGuardTimer = setTimeout(() => { dragGuard = false; }, 80);
-}
-document.addEventListener("dragend", () => { armDragGuard(); endDrag(); });
+document.addEventListener("dragend", () => {
+  armDragGuard();
+  endDrag();
+});
 
-/* ---------- 数据搬运 ---------- */
 function moveAccount(fromName, fromIdx, toName, toIdx) {
   const src = groups.find(x => x.name === fromName);
   const dst = groups.find(x => x.name === toName);
   if (!src || !dst) return;
   const item = src.accounts[fromIdx];
   if (!item) return;
-  /* 兜底：同组内“移到末尾”没意义，可能是落点误算，直接不动 */
   if (src === dst && toIdx === Infinity) return;
-  /* 跨组时套用和“添加账号”完全一样的去重规则 */
-  if (src !== dst && dst.accounts.some(a => a.token === item.token)) return toast("Account Already Exist", true);
+  if (src !== dst && dst.accounts.some(a => a.token === item.token)) {
+    return toast("Account already exists", true);
+  }
   src.accounts.splice(fromIdx, 1);
   let at;
   if (src === dst) {
     at = toIdx > fromIdx ? toIdx - 1 : toIdx;
-    if (at === fromIdx) { src.accounts.splice(fromIdx, 0, item); return; } /* 原地没动：不重排、不重渲染 */
+    if (at === fromIdx) {
+      src.accounts.splice(fromIdx, 0, item);
+      return;
+    }
   } else {
     at = dst.accounts.length;
   }
@@ -598,6 +732,7 @@ function moveAccount(fromName, fromIdx, toName, toIdx) {
   render(true);
   if (src !== dst) toast("Moved to " + dst.name);
 }
+
 function moveGroup(from, to) {
   if (from < 0 || to < 0 || from === to) return;
   const [g] = groups.splice(from, 1);
@@ -606,17 +741,20 @@ function moveGroup(from, to) {
   render(true);
 }
 
-/* tooltip：挂在 .popup 层，不跟 .groups 的滚动裁剪打架 */
+/* ---------- 左侧分组 Tooltip ---------- */
 const tipEl = $("#tip");
 const popupEl = $("#popup");
+
 function showTip(el) {
   const text = el.dataset.tip;
   if (!text) return;
-  const pr = popupEl.getBoundingClientRect(), r = el.getBoundingClientRect();
+  const pr = popupEl.getBoundingClientRect();
+  const r = el.getBoundingClientRect();
   tipEl.textContent = text;
   tipEl.style.top = (r.top - pr.top + r.height / 2) + "px";
   tipEl.classList.add("show");
 }
+
 $(".rail").addEventListener("mouseover", e => {
   const el = e.target.closest("[data-tip]");
   if (el) showTip(el);
@@ -625,16 +763,26 @@ $(".rail").addEventListener("mouseout", e => {
   if (e.target.closest("[data-tip]")) tipEl.classList.remove("show");
 });
 
-/* ---------- 启动：从 chrome.storage 读回，再渲染 ---------- */
+/* ---------- 启动：第 0 帧先用同步快照铺界面，再由 storage.local 补全真实数据 ---------- */
+const cached = readUiCache();
+if (cached && cached.groups.length) {
+  groups = cached.groups;
+  selectedgroup = cached.selected || groups[0].name;
+  render(true);
+}
+
+checkHostPermission();
+
 chrome.storage.local.get(null, a => {
   groups = Array.isArray(a.Group) ? a.Group : [];
   selectedgroup = a.Selected || (groups[0] && groups[0].name) || null;
-  /* 首次运行一个组都没有：建一个 Default，否则连账号都没法加。
-     这段以前在 background 里，右键菜单删掉后挪过来的。 */
   if (!groups.length) {
     groups = [{ name: "Default", accounts: [] }];
     selectedgroup = "Default";
     save();
+  } else {
+    writeUiCache();
   }
-  render();
+  storageReady = true;
+  render(false);
 });

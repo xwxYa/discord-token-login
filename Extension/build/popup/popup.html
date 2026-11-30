@@ -5,60 +5,66 @@
 	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 	<meta name="color-scheme" content="dark" />
 	<link rel="stylesheet" href="popup.css" />
-	<title>TOKEN LOGIN</title>
+	<title>Discord Token Login</title>
 </head>
-<body class="preload">
+<body>
   <div class="popup" id="popup">
+    <nav class="rail" aria-label="Groups">
+      <div class="groups" id="groups"></div>
+      <div class="rail-sep"></div>
+      <button class="rail-add" id="openGroupModal" data-tip="Create Group" aria-label="Create Group">
+        <svg viewBox="0 -960 960 960"><path d="M450-450H200v-60h250v-250h60v250h250v60H510v250h-60v-250Z"/></svg>
+      </button>
+    </nav>
 
-    <header class="topbar">
-      <h1>TOKEN <span>LOGIN</span></h1>
-    </header>
-
-    <div class="layout">
-      <nav class="rail">
-        <div class="groups" id="groups"></div>
-        <div class="rail-spacer"></div>
-        <button class="rail-btn for-add" id="openGroupModal" data-tip="Create Group">
-          <span class="bg"></span>
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-title">
+          <span class="group-title" id="groupTitle">Default</span>
+          <span class="group-count" id="groupCount">0</span>
+        </div>
+        <button class="btn-add" id="openAccountModal" title="Add Account">
           <svg viewBox="0 -960 960 960"><path d="M450-450H200v-60h250v-250h60v250h250v60H510v250h-60v-250Z"/></svg>
+          <span>Add</span>
         </button>
-      </nav>
+      </header>
+
+      <div class="perm-bar" id="permBar" hidden>
+        <span>Grant Discord site access to enable login</span>
+        <button class="btn-perm" id="grantPermBtn">Allow</button>
+      </div>
 
       <section class="content">
         <div class="account-list" id="accounts"></div>
-        <button class="fab" id="openAccountModal">
-          <span class="bg"></span>
-          <svg viewBox="0 -960 960 960"><path d="M450-450H200v-60h250v-250h60v250h250v60H510v250h-60v-250Z"/></svg>
-          <span class="tip2">Add Account</span>
-        </button>
       </section>
-    </div>
+    </main>
 
     <div class="overlay" id="overlay"></div>
     <div class="tip" id="tip"></div>
 
     <div class="modal" id="groupModal" inert>
       <div class="modal-header">
-        <h2>CREATE <em>GROUP</em></h2>
-        <button class="modal-close" data-close>
+        <h2>Create Group</h2>
+        <button class="modal-close" data-close aria-label="Close">
           <svg viewBox="0 0 24 24"><path d="M18.4 4L12 10.4 5.6 4 4 5.6 10.4 12 4 18.4 5.6 20 12 13.6 18.4 20 20 18.4 13.6 12 20 5.6z"/></svg>
         </button>
       </div>
       <div class="modal-body">
+        <label class="field-label" for="groupName">Group Name</label>
         <div class="field">
-          <input id="groupName" placeholder="Group Name" maxlength="20" autocomplete="off" />
+          <input id="groupName" placeholder="e.g. Main" maxlength="20" autocomplete="off" />
         </div>
       </div>
       <div class="modal-footer">
         <button class="btn ghost" data-close>Cancel</button>
-        <button class="btn primary" id="confirmGroup">Create Group</button>
+        <button class="btn primary" id="confirmGroup">Create</button>
       </div>
     </div>
 
     <div class="modal" id="accountModal" inert>
       <div class="modal-header">
-        <h2 id="accModalTitle">ADD <em>ACCOUNT</em></h2>
-        <button class="modal-close" data-close>
+        <h2 id="accModalTitle">Add Account</h2>
+        <button class="modal-close" data-close aria-label="Close">
           <svg viewBox="0 0 24 24"><path d="M18.4 4L12 10.4 5.6 4 4 5.6 10.4 12 4 18.4 5.6 20 12 13.6 18.4 20 20 18.4 13.6 12 20 5.6z"/></svg>
         </button>
       </div>
@@ -68,12 +74,12 @@
           <span class="preview" id="avatarPreview"></span>
         </div>
         <div class="field">
-          <input id="accImage" placeholder="Avatar URL" autocomplete="off" />
-          <button class="btn-mini" id="fetchAvatar">Fetch</button>
+          <input id="accImage" placeholder="Avatar URL (optional)" autocomplete="off" />
+          <button class="btn-mini" id="fetchAvatar" type="button">Fetch</button>
         </div>
         <div class="field">
           <input id="accToken" type="password" placeholder="Account Token" autocomplete="off" />
-          <button class="btn-mini" id="fetchToken">Get Token</button>
+          <button class="btn-mini" id="fetchToken" type="button">Get Token</button>
         </div>
       </div>
       <div class="modal-footer">
@@ -82,8 +88,29 @@
       </div>
     </div>
 
+    <div class="modal" id="importModal" inert>
+      <div class="modal-header">
+        <h2 id="importModalTitle">Import Accounts</h2>
+        <button class="modal-close" data-close aria-label="Close">
+          <svg viewBox="0 0 24 24"><path d="M18.4 4L12 10.4 5.6 4 4 5.6 10.4 12 4 18.4 5.6 20 12 13.6 18.4 20 20 18.4 13.6 12 20 5.6z"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <label class="field-label" for="importText">Paste exported JSON array</label>
+        <textarea id="importText" rows="6" placeholder='[{"name":"...","token":"..."}]' spellcheck="false"></textarea>
+        <div class="import-file-row" id="importFileRow">
+          <button class="btn-mini" id="pickImportFile" type="button">Choose .json File</button>
+          <span class="import-hint" id="importFileHint">Or paste JSON directly above</span>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn ghost" data-close>Cancel</button>
+        <button class="btn primary" id="confirmImport">Import</button>
+      </div>
+    </div>
+
     <div class="ctxmenu" id="accCtx">
-      <button data-act="update">Update Account</button>
+      <button data-act="update">Edit Account</button>
       <button data-act="delete" class="danger">Delete Account</button>
     </div>
     <div class="ctxmenu" id="grpCtx">
@@ -96,8 +123,7 @@
     <div class="toasts" id="toasts"></div>
   </div>
 
-	<!-- 组右键 → Import Accounts 用的隐藏文件选择器 -->
-	<input type="file" accept=".json,.txt,application/json" hidden />
-	<script src="popup.js"></script>
+  <input id="fileInput" type="file" accept=".json,.txt,application/json" hidden />
+  <script src="popup.js"></script>
 </body>
 </html>

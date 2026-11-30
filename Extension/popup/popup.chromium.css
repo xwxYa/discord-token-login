@@ -1,496 +1,711 @@
-/* Whitney —— 构建后 popup.css 落在 build/popup/，字体被拷到 build/fonts/，所以正确路径是 ../fonts/ */
-@font-face{font-family:Whitney;font-style:normal;font-weight:400;font-display:swap;src:url(../fonts/whitneymedium.woff) format("woff")}
-@font-face{font-family:Whitney;font-style:normal;font-weight:200;font-display:swap;src:url(../fonts/whitneybook.woff) format("woff")}
-@font-face{font-family:Whitney;font-style:normal;font-weight:100;font-display:swap;src:url(../fonts/whitneylight.woff) format("woff")}
-@font-face{font-family:Whitney;font-style:normal;font-weight:700;font-display:swap;src:url(../fonts/whitneybold.woff) format("woff")}
-@font-face{font-family:Whitney;font-style:normal;font-weight:500;font-display:swap;src:url(../fonts/whitneysemibold.woff) format("woff")}
-
-/* ============================================================
-   Token Login — Redesign Demo
-   配色：Material You 基准色 Adler Blue #0B57D0（Google 全家桶在用的那支）
-         . 源色 #0B57D0 → primary #A7C8FF / primaryContainer #053F9B
-         . tone 映射：surface 6 / surfaceContainerLow 10 / Highest 22 /
-           neutralVariant 60-30
-         只有暗色。想换色就改这一个 seed，重跑 old/monet-gen.html 把数字抄回来。
-
-   动效：comimi 那套 spring —— 常量钉死在静态 CSS，配色块碰不到它
-   ============================================================ */
-
-/* ---------- 动效常量：不跟配色放一起，谁也别动 ---------- */
-:root{
-  --spring:cubic-bezier(.34,1.56,.64,1);
-  --dur-fast:.18s;
-  --dur-mid:.36s;
-  --dur-slow:.5s;
+:root {
+  color-scheme: dark;
+  --rail-bg: #1e1f22;
+  --bg: #313338;
+  --surface: #2b2d31;
+  --surface-hover: #383a40;
+  --surface-active: #404249;
+  --input-bg: #1e1f22;
+  --menu-bg: #111214;
+  --border: #26282c;
+  --border-subtle: #3f4147;
+  --text: #f2f3f5;
+  --text-muted: #949ba4;
+  --text-dim: #72767d;
+  --brand: #5865f2;
+  --brand-hover: #4752c4;
+  --green: #23a55a;
+  --danger: #da373c;
+  --danger-text: #f23f42;
 }
 
-/* ---------- 暗色（唯一一套） ---------- */
-:root{
-color-scheme:dark;
---bg:#121316;
---surface:#1a1c1e;
---surface-2:#282a2d;
---surface-3:#333538;
---line:#424750;
---line-strong:#8b919b;
---fg:#e0e3e7;
---muted:#c1c7d1;
---soft:rgba(193,199,209,.72);
---faint:rgba(193,199,209,.50);
---accent:#a7c8ff;
---accent-soft:rgba(167,200,255,.28);
---glow:rgba(167,200,255,.14);
---bloom:rgba(167,200,255,.20);
---on-accent:#002973;
---fab-bg:#053f9b;
---fab-fg:#d3e4ff;
---error:#ffafa5;
---on-error:#620004;
---scrim:rgba(0,0,0,.6);
---glass:rgba(30,32,34,.74);
---glass-strong:rgba(26,28,30,.94);
---shadow:0 1px 2px rgba(0,0,0,.5);
---shadow-pop:0 4px 14px rgba(0,0,0,.55);
---shadow-float:0 20px 50px rgba(0,0,0,.7);
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
 }
 
-*{box-sizing:border-box;margin:0;padding:0;outline:0}
-::selection{background:var(--accent);color:var(--on-accent)}
-
-
-
-
-
-
-
-/* ============================================================
-   弹窗本体 400x500 —— html/body/容器全铺满，没有白边可漏
-   ============================================================ */
-.popup{
-  position:relative;
-  width:400px;height:500px;
-  background:var(--bg);
-  border-radius:16px;
-  overflow:hidden;
-  box-shadow:var(--shadow-float),0 0 0 1px var(--line);
-  display:flex;flex-direction:column;
-  isolation:isolate;
-  color:var(--fg);
-}
-/* 顶部一层很淡的辉光。右下角那层去掉了 —— 深色下会泛白，
-   改成只在你悬停 FAB 时从右下角浮出来（见 .popup::after） */
-.popup::before{
-  content:"";position:absolute;inset:0;pointer-events:none;z-index:0;
-  background:radial-gradient(120% 55% at 50% -12%, var(--glow), transparent 62%);
+html,
+body {
+  width: 380px;
+  height: 480px;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "gg sans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  font-size: 14px;
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
 }
 
-/* 悬停右下角添加账号按钮 → 辉光从角落涌出来 */
-.popup::after{
-  content:"";position:absolute;right:-120px;bottom:-120px;width:280px;height:280px;
-  border-radius:50%;pointer-events:none;z-index:1;
-  background:radial-gradient(circle, var(--bloom), transparent 70%);
-  opacity:0;transform:scale(.55);
-  transition:opacity var(--dur-slow) linear,transform var(--dur-slow) var(--spring);
-}
-.popup:has(.fab:hover)::after{opacity:1;transform:scale(1)}
-
-/* ---------- 顶栏 ---------- */
-.topbar{
-  position:relative;z-index:3;
-  height:48px;flex:0 0 48px;
-  display:flex;align-items:center;justify-content:center;
-  padding:0 10px;
-  background:var(--glass);
-  backdrop-filter:blur(14px);
-  border-bottom:1px solid var(--line);
-}
-.topbar h1{font-size:15px;font-weight:800;letter-spacing:2.2px;color:var(--muted)}
-.topbar h1 span{color:var(--fg)}
-
-/* ---------- 布局 ---------- */
-.layout{position:relative;z-index:2;flex:1;display:flex;min-height:0}
-
-/* ---------- 左侧 rail ---------- */
-.rail{
-  flex:0 0 58px;
-  display:flex;flex-direction:column;align-items:center;
-  padding:3px 0 10px;gap:10px;
-  background:var(--glass);
-  backdrop-filter:blur(10px);
-  border-right:1px solid var(--line);
-}
-.groups{
-  display:flex;flex-direction:column;gap:10px;align-items:center;
-  overflow-y:auto;overflow-x:hidden;
-  width:100%;
-  /* 上下留 7px：hover / 按下 .bg 都向外撑 3px，装得下，不会被自己的滚动容器切掉 */
-  padding:7px 9px;
-  scrollbar-width:none;
-}
-.groups::-webkit-scrollbar{display:none}
-.rail-spacer{flex:1}
-
-.rail-group{
-  position:relative;width:40px;height:40px;flex:0 0 40px;
-  border:0;background:transparent;cursor:pointer;
-  display:grid;place-items:center;
-  color:var(--muted);
-  font-size:15px;font-weight:800;
-}
-.rail-group .bg{
-  position:absolute;inset:0;border-radius:50%;
-  background:var(--surface-3);
-  transition:
-    inset var(--dur-mid) var(--spring),
-    background-color var(--dur-fast) linear,
-    box-shadow var(--dur-mid) linear,
-    filter var(--dur-fast) linear;
-}
-.rail-group .label{position:relative;transition:transform var(--dur-mid) var(--spring),color var(--dur-fast) linear;text-transform:uppercase}
-.rail-group .indicator{
-  position:absolute;left:-8px;width:3px;height:0;border-radius:999px;
-  background:var(--accent);
-  transition:height var(--dur-mid) var(--spring);
-}
-.rail-group.active .indicator{height:26px}
-.rail-group.active .bg{background:var(--accent);box-shadow:0 6px 18px var(--accent-soft)}
-.rail-group.active .label{color:var(--on-accent)}
-@media (hover:hover){
-  /* 竖线钉死在 -8px（1~4），圆只外扩 3px（comimi 原值），间隙 5px→2px 全程不碰 */
-  .rail-group:hover .bg{inset:-3px}
-  .rail-group:not(.active):hover .bg{background:var(--fab-bg)}
-  .rail-group:not(.active):hover .label{color:var(--fab-fg)}
-  .rail-group:hover .label{transform:scale(1.1)}
-}
-/* 按下：加一层状态层（Material 3 的 pressed 就该是这样，不是继续变大）。
-   在 (hover:hover) 下，:hover 已把 inset 撑到 -3px，按下尺寸不变；
-   触屏 / (hover:none) 只有 :active 生效，圆会从 40px 胀到 46px */
-.rail-group:active .bg{inset:-3px;filter:brightness(.9)}
-.rail-group.pop{animation:pop .5s var(--spring)}
-@keyframes pop{0%{transform:scale(.35);opacity:0}60%{transform:scale(1.09);opacity:1}100%{transform:scale(1)}}
-
-.rail-btn{
-  position:relative;width:40px;height:40px;flex:0 0 40px;
-  border:0;background:transparent;cursor:pointer;
-  display:grid;place-items:center;color:var(--muted);
-}
-.rail-btn .bg{
-  position:absolute;inset:0;border-radius:50%;
-  background:var(--surface);
-  border:1px solid var(--line);
-  transition:
-    inset var(--dur-mid) var(--spring),
-    border-radius var(--dur-mid) var(--spring),
-    background-color var(--dur-fast) linear,
-    border-color var(--dur-fast) linear;
-}
-.rail-btn svg{position:relative;width:20px;height:20px;fill:currentColor;transition:transform var(--dur-mid) var(--spring),color var(--dur-fast) linear}
-.rail-btn.for-add{color:var(--fg)}
-@media (hover:hover){
-  .rail-btn.for-add:hover{color:var(--on-accent)}
-  .rail-btn.for-add:hover .bg{inset:-4px;border-radius:16px;background:var(--accent);border-color:transparent}
-  .rail-btn.for-add:hover svg{transform:rotate(90deg) scale(1.08)}
-}
-.rail-btn:active .bg{inset:-6px}
-
-/* tooltip 单独放一层：.groups 是滚动容器，留在里面必被裁 */
-.tip{
-  position:absolute;left:66px;z-index:35;
-  transform:translateY(-50%) translateX(-6px);
-  background:var(--glass-strong);backdrop-filter:blur(12px);
-  border:1px solid var(--line);
-  box-shadow:var(--shadow-pop);
-  color:var(--fg);font-size:12px;font-weight:600;white-space:nowrap;
-  padding:6px 10px;border-radius:8px;
-  opacity:0;pointer-events:none;
-  transition:opacity var(--dur-fast) linear,transform var(--dur-fast) var(--spring);
-}
-.tip.show{opacity:1;transform:translateY(-50%) translateX(0)}
-
-/* ---------- 账号区 ---------- */
-.content{position:relative;flex:1;min-width:0;display:flex;flex-direction:column}
-.account-list{
-  flex:1;overflow-y:auto;position:relative;
-  padding:12px 16px 76px 12px;
-  display:flex;flex-direction:column;gap:10px;
-}
-.account-list::-webkit-scrollbar{width:6px}
-.account-list::-webkit-scrollbar-thumb{background:var(--accent);border-radius:999px}
-.account-list::-webkit-scrollbar-track{background:transparent}
-
-.account{
-  position:relative;
-  padding:14px;border-radius:16px;
-  cursor:pointer;
-  display:grid;grid-template-columns:44px 1fr;gap:12px;align-items:center;
-  animation:cardIn var(--dur-slow) var(--spring) both;
-}
-@keyframes cardIn{from{opacity:0;transform:translateY(12px) scale(.96)}to{opacity:1;transform:none}}
-.account .bg{
-  position:absolute;inset:0;border-radius:16px;
-  background:var(--surface);
-  border:1px solid var(--line);
-  box-shadow:var(--shadow);
-  transition:
-    inset var(--dur-mid) var(--spring),
-    background-color var(--dur-fast) linear,
-    border-color var(--dur-fast) linear,
-    box-shadow var(--dur-mid) linear;
-  z-index:-1;
-}
-@media (hover:hover){
-  .account:hover .bg{inset:-3px;background:var(--surface-3);border-color:var(--line-strong);box-shadow:var(--shadow-pop)}
-  .account:hover .avatar{transform:scale(1.06)}
-  .account:active .bg{inset:-1px}
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
 }
 
-.avatar{
-  width:44px;height:44px;border-radius:50%;
-  object-fit:cover;display:block;
-  background:var(--surface-2);
-  border:1px solid var(--line);
-  transition:transform var(--dur-mid) var(--spring);
-}
-.avatar.fallback{display:grid;place-items:center;color:var(--soft)}
-.avatar.fallback svg{width:26px;height:26px;fill:currentColor}
-
-.meta{min-width:0;display:flex;flex-direction:column;justify-content:center}
-.meta .name{font-size:14px;font-weight:700;color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-
-.empty{
-  margin:auto;text-align:center;color:var(--faint);
-  font-size:13px;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:10px
-}
-.empty svg{width:34px;height:34px;fill:currentColor;opacity:.8}
-
-/* ---------- FAB（M3：16dp 圆角方 + primaryContainer） ---------- */
-.fab{
-  position:absolute;right:16px;bottom:16px;z-index:5;
-  width:48px;height:48px;border:0;background:transparent;cursor:pointer;
-  display:grid;place-items:center;color:var(--fab-fg);
-  animation:cardIn var(--dur-slow) var(--spring) .1s both;
-}
-.fab .bg{
-  position:absolute;inset:0;border-radius:16px;
-  background:var(--fab-bg);
-  box-shadow:var(--shadow-pop);
-  transition:
-    inset var(--dur-mid) var(--spring),
-    border-radius var(--dur-mid) var(--spring),
-    background-color var(--dur-fast) linear,
-    box-shadow var(--dur-mid) linear;
-}
-.fab svg{position:relative;width:24px;height:24px;fill:currentColor;transition:transform var(--dur-mid) var(--spring),color var(--dur-fast) linear}
-@media (hover:hover){
-  .fab:hover{color:var(--on-accent)}
-  .fab:hover .bg{inset:-3px;border-radius:18px;background:var(--accent);box-shadow:0 10px 26px var(--accent-soft)}
-  .fab:hover svg{transform:rotate(90deg)}
-}
-.fab:active .bg{inset:2px}
-.fab .tip2{
-  position:absolute;right:58px;top:50%;transform:translateY(-50%) scale(.88);
-  transform-origin:right center;
-  background:var(--glass-strong);backdrop-filter:blur(12px);
-  border:1px solid var(--line);box-shadow:var(--shadow-pop);
-  color:var(--fg);font-size:12px;font-weight:600;white-space:nowrap;
-  padding:6px 10px;border-radius:8px;opacity:0;pointer-events:none;
-  transition:opacity var(--dur-fast) linear,transform var(--dur-fast) var(--spring);
-}
-.fab:hover .tip2{opacity:1;transform:translateY(-50%) scale(1)}
-
-/* ============================================================
-   Modal
-   ============================================================ */
-.overlay{
-  position:absolute;inset:0;z-index:40;
-  background:var(--scrim);
-  backdrop-filter:blur(2px);
-  opacity:0;pointer-events:none;
-  transition:opacity var(--dur-fast) linear;
-}
-.overlay.active{opacity:1;pointer-events:auto}
-
-.modal{
-  position:absolute;left:50%;top:50%;z-index:50;
-  width:322px;
-  transform:translate(-50%,-50%) scale(.9);
-  opacity:0;filter:blur(6px);pointer-events:none;
-  background:var(--glass-strong);
-  backdrop-filter:blur(22px);
-  border:1px solid var(--line);
-  border-radius:20px;
-  box-shadow:var(--shadow-float);
-  overflow:hidden;
-  transition:transform var(--dur-slow) var(--spring),opacity var(--dur-fast) linear,filter var(--dur-fast) ease;
-}
-.modal.active{transform:translate(-50%,-50%) scale(1);opacity:1;filter:blur(0);pointer-events:auto}
-
-.modal-header{position:relative;display:flex;align-items:center;justify-content:center;padding:20px 44px 14px}
-.modal-header h2{font-size:14px;font-weight:800;letter-spacing:1.6px;color:var(--fg)}
-.modal-header h2 em{font-style:normal;color:var(--accent)}
-.modal-close{
-  position:absolute;right:10px;top:10px;
-  width:30px;height:30px;border:0;background:transparent;cursor:pointer;
-  display:grid;place-items:center;color:var(--muted);
-  border-radius:50%;
-  transition:background-color var(--dur-fast) linear,color var(--dur-fast) linear;
-}
-.modal-close svg{width:16px;height:16px;fill:currentColor;transition:transform var(--dur-mid) var(--spring)}
-.modal-close:hover{background:var(--surface-3);color:var(--fg)}
-.modal-close:hover svg{transform:rotate(90deg)}
-
-.modal-body{display:flex;flex-direction:column;gap:10px;padding:2px 18px 18px}
-.field{position:relative;display:flex;align-items:center;gap:8px}
-.field input{
-  flex:1;min-width:0;
-  background:var(--surface-2);
-  border:1px solid transparent;
-  border-radius:12px;
-  color:var(--fg);font-family:inherit;font-size:13.5px;
-  padding:12px 14px;
-  transition:border-color var(--dur-fast) linear,box-shadow var(--dur-fast) linear,background-color var(--dur-fast) linear;
-}
-.field input::placeholder{color:var(--soft)}
-.field input:hover{background:var(--surface-3)}
-.field input:focus{background:var(--surface-2);border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
-/* ---------- 右键菜单 ---------- */
-.ctxmenu{
-  position:absolute;z-index:60;
-  min-width:178px;padding:5px;
-  background:var(--glass-strong);backdrop-filter:blur(14px);
-  border:1px solid var(--line);border-radius:14px;
-  box-shadow:0 16px 36px rgba(0,0,0,.52);
-  display:none;transform-origin:top left;
-}
-.ctxmenu.show{display:block;animation:ctxIn var(--dur-fast) var(--spring) both}
-@keyframes ctxIn{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:scale(1)}}
-.ctxmenu button{
-  display:block;width:100%;text-align:left;
-  padding:9px 12px;border:0;border-radius:9px;
-  background:transparent;color:var(--fg);
-  font:inherit;font-size:13px;font-weight:600;cursor:pointer;
-  transition:background-color var(--dur-fast) linear;
-}
-.ctxmenu button:hover{background:var(--surface-3)}
-.ctxmenu button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-.ctxmenu button.danger{color:var(--error)}
-.ctxmenu button.danger:hover{background:rgba(255,175,165,.14)}
-.ctxmenu .sep{height:1px;margin:5px 8px;background:var(--line)}
-
-.preview{
-  width:44px;height:44px;flex:0 0 44px;border-radius:50%;
-  border:1px dashed var(--line-strong);
-  display:grid;place-items:center;overflow:hidden;
-  background:var(--surface-2);color:var(--muted);
-  transition:border-color var(--dur-fast) linear;
-}
-.preview.has{border-style:solid;border-color:var(--accent)}
-.preview img{width:100%;height:100%;object-fit:cover}
-/* 预览复用 .avatar 节点（见 updatePreview），但要沿用 .preview 自己的圈：
-   去掉 .avatar 的边框/底色，fallback 图标收回 20px 并用 --muted */
-.preview .avatar{width:100%;height:100%;border:0;background:transparent}
-.preview .avatar.fallback{color:var(--muted)}
-.preview .avatar.fallback svg{width:20px;height:20px}
-
-.btn-mini{
-  flex:0 0 auto;
-  border:1px solid var(--line-strong);background:transparent;
-  color:var(--accent);font-family:inherit;font-size:12px;font-weight:700;
-  padding:12px 14px;border-radius:999px;cursor:pointer;white-space:nowrap;
-  transition:transform var(--dur-mid) var(--spring),background-color var(--dur-fast) linear,border-color var(--dur-fast) linear;
-}
-.btn-mini:hover:not(:disabled){background:var(--accent-soft);border-color:var(--accent);transform:translateY(-1px)}
-.btn-mini:active:not(:disabled){transform:scale(.96)}
-.btn-mini:disabled{opacity:.45;cursor:default}
-
-.modal-footer{
-  display:flex;justify-content:flex-end;gap:10px;
-  padding:14px 18px;
-  background:var(--surface-2);
-  border-top:1px solid var(--line);
-}
-.btn{
-  position:relative;border:0;cursor:pointer;font-family:inherit;font-size:13px;font-weight:700;
-  padding:11px 22px;border-radius:999px;
-  transition:transform var(--dur-mid) var(--spring),background-color var(--dur-fast) linear,box-shadow var(--dur-mid) linear;
-}
-.btn.ghost{background:transparent;color:var(--accent)}
-.btn.ghost:hover{background:var(--accent-soft)}
-.btn.primary{color:var(--on-accent);background:var(--accent);box-shadow:0 4px 14px var(--accent-soft)}
-.btn.primary:hover{transform:translateY(-1px) scale(1.02);box-shadow:0 8px 20px var(--accent-soft)}
-.btn.primary:active{transform:scale(.97);box-shadow:0 2px 8px var(--accent-soft)}
-
-/* ============================================================
-   Toast
-   ============================================================ */
-.toasts{
-  position:absolute;top:56px;left:50%;transform:translateX(-50%);
-  z-index:60;display:flex;flex-direction:column;gap:8px;align-items:center;
-  pointer-events:none;max-width:calc(100% - 32px);
-}
-.toast{
-  padding:8px 16px;border-radius:999px;
-  background:var(--surface-3);
-  color:var(--fg);font-size:12px;font-weight:700;white-space:nowrap;
-  box-shadow:var(--shadow-pop);
-  animation:toastPop .37s ease-in-out both;
-}
-.toast.err{background:var(--error);color:var(--on-error)}
-@keyframes toastPop{
-  from{transform:translateY(6px) scale(.2,.8);opacity:0}
-  60%{transform:translateY(-1px) scale(1.1,1.05);opacity:1}
-  to{transform:scale(1,1);opacity:1}
-}
-.toast.out{animation:toastOut .24s ease-in both}
-@keyframes toastOut{to{transform:translateY(-6px) scale(.9);opacity:0}}
-
-@media (prefers-reduced-motion:reduce){
-  *{transition-duration:.01ms !important;animation-duration:.01ms !important}
+.popup {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  background: var(--bg);
 }
 
-/* ============================================================
-   扩展宿主适配：popup 就是整个 body，没有 demo 页面外壳
-   ============================================================ */
-html,body{width:400px;height:500px;overflow:hidden;background:var(--bg)}
-body{
-  display:block;gap:0;
-  font-family:Whitney,system-ui,-apple-system,"Segoe UI","Noto Sans SC",sans-serif;
-  color:var(--fg);
-  -webkit-font-smoothing:antialiased;
-}
-.popup{width:100%;height:100%;border-radius:0;box-shadow:none}
-
-/* ============================================================
-   拖拽排序：账号排序 / 账号拖到别的组 / 组排序
-   ============================================================ */
-/* !important 是必需的：.account 上有 cardIn 动画且 fill 是 both，
-   动画的收尾值优先级高于普通声明，不加盖不住 */
-.account.dragging{opacity:.4!important}
-.rail-group.dragging{opacity:.4}
-/* 拖完重排时不要再放一遍入场动画，否则卡片会集体重飞一次 */
-.account-list.no-anim .account{animation:none}
-
-/* 落点指示线：放在 #accounts 里面，才能跟着列表一起滚 */
-.drop-line{
-  position:absolute;left:12px;right:16px;height:2px;
-  background:var(--accent);border-radius:2px;
-  box-shadow:0 0 10px var(--accent-soft);
-  opacity:0;pointer-events:none;z-index:6;
-  transition:opacity var(--dur-fast) linear,top var(--dur-fast) var(--spring);
-}
-.drop-line.show{opacity:1}
-.drop-line:before{
-  content:"";position:absolute;left:-3px;top:-2px;
-  width:6px;height:6px;border-radius:50%;background:var(--accent);
+/* ---------- 左侧分组栏（Discord 原生服务器栏风格） ---------- */
+.rail {
+  width: 60px;
+  flex: 0 0 60px;
+  background: var(--rail-bg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10px 0;
+  gap: 8px;
 }
 
-/* 拖账号时，左侧每个组亮一圈细边：这里能放 */
-.rail.acc-dragging .rail-group .bg{outline:1px solid var(--accent-soft);outline-offset:2px}
-
-/* 鼠标悬停中的目标组 */
-.rail-group.drop-target .bg{
-  background:var(--accent);inset:-3px;
-  box-shadow:0 0 0 3px var(--accent-soft);
+.groups {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  scrollbar-width: none;
 }
-.rail.acc-dragging .rail-group.drop-target .bg{outline:0}
-.rail-group.drop-target .label{color:var(--on-accent);transform:scale(1.1)}
+
+.groups::-webkit-scrollbar {
+  display: none;
+}
+
+.rail-sep {
+  width: 28px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--border-subtle);
+  flex: 0 0 auto;
+}
+
+.rail-group {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--bg);
+  color: #dbdee1;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: border-radius 0.12s ease, background-color 0.12s ease, color 0.12s ease;
+}
+
+.rail-group .indicator {
+  position: absolute;
+  left: -10px;
+  width: 4px;
+  height: 0;
+  border-radius: 0 4px 4px 0;
+  background: var(--text);
+  transition: height 0.12s ease;
+}
+
+.rail-group:hover {
+  border-radius: 12px;
+  background: var(--brand);
+  color: #fff;
+}
+
+.rail-group:hover .indicator {
+  height: 16px;
+}
+
+.rail-group.active {
+  border-radius: 12px;
+  background: var(--brand);
+  color: #fff;
+}
+
+.rail-group.active .indicator {
+  height: 32px;
+}
+
+.rail-add {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--green);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: border-radius 0.12s ease, background-color 0.12s ease, color 0.12s ease;
+}
+
+.rail-add svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+
+.rail-add:hover {
+  border-radius: 12px;
+  background: var(--green);
+  color: #fff;
+}
+
+/* ---------- 左侧分组 Tooltip ---------- */
+.tip {
+  position: absolute;
+  left: 68px;
+  z-index: 30;
+  transform: translateY(-50%);
+  background: var(--menu-bg);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  padding: 5px 9px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.tip.show {
+  opacity: 1;
+}
+
+/* ---------- 右侧主内容区 ---------- */
+.main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+
+.topbar {
+  height: 44px;
+  flex: 0 0 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.topbar-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.group-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.group-count {
+  font-size: 12px;
+  color: var(--text-muted);
+  background: var(--surface);
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+.btn-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--brand);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-add svg {
+  width: 15px;
+  height: 15px;
+  fill: currentColor;
+}
+
+.btn-add:hover {
+  background: var(--brand-hover);
+}
+
+/* ---------- Firefox 权限提示条 ---------- */
+.perm-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.perm-bar[hidden] {
+  display: none;
+}
+
+.btn-perm {
+  flex: 0 0 auto;
+  border: 0;
+  border-radius: 4px;
+  background: var(--brand);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+
+.btn-perm:hover {
+  background: var(--brand-hover);
+}
+
+/* ---------- 账号列表 ---------- */
+.content {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.account-list {
+  flex: 1;
+  overflow-y: auto;
+  position: relative;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  scrollbar-width: thin;
+  scrollbar-color: #1a1b1e transparent;
+}
+
+.account-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.account-list::-webkit-scrollbar-thumb {
+  background: #1a1b1e;
+  border-radius: 3px;
+}
+
+.account-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.account {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.account:hover {
+  background: var(--surface-hover);
+}
+
+.account:active {
+  background: var(--surface-active);
+}
+
+.avatar {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+  background: var(--surface);
+}
+
+.avatar.fallback {
+  display: grid;
+  place-items: center;
+  color: var(--text-muted);
+}
+
+.avatar.fallback svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+
+.account .name {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.empty {
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-dim);
+  font-size: 13px;
+}
+
+.empty svg {
+  width: 28px;
+  height: 28px;
+  fill: currentColor;
+  opacity: 0.7;
+}
+
+/* ---------- Modal ---------- */
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  background: rgba(0, 0, 0, 0.65);
+  display: none;
+}
+
+.overlay.active {
+  display: block;
+}
+
+.modal {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 50;
+  width: 324px;
+  transform: translate(-50%, -50%);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  display: none;
+}
+
+.modal.active {
+  display: block;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px 10px;
+}
+
+.modal-header h2 {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.modal-close {
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.modal-close svg {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}
+
+.modal-close:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 16px 16px;
+}
+
+.field-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.field input,
+.modal-body textarea {
+  width: 100%;
+  flex: 1;
+  min-width: 0;
+  background: var(--input-bg);
+  border: 1px solid transparent;
+  border-radius: 4px;
+  color: var(--text);
+  font-size: 13px;
+  padding: 9px 10px;
+  outline: none;
+}
+
+.modal-body textarea {
+  resize: none;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.field input::placeholder,
+.modal-body textarea::placeholder {
+  color: var(--text-dim);
+}
+
+.field input:focus,
+.modal-body textarea:focus {
+  border-color: var(--brand);
+}
+
+.preview {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  border-radius: 50%;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.preview .avatar {
+  width: 100%;
+  height: 100%;
+}
+
+.btn-mini {
+  flex: 0 0 auto;
+  height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--surface-hover);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn-mini:hover:not(:disabled) {
+  background: #4e5058;
+}
+
+.btn-mini:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.import-file-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.import-file-row[hidden] {
+  display: none;
+}
+
+.import-hint {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 16px;
+  background: var(--surface);
+}
+
+.btn {
+  border: 0;
+  border-radius: 4px;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn.ghost {
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.btn.ghost:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.btn.primary {
+  background: var(--brand);
+  color: #fff;
+}
+
+.btn.primary:hover {
+  background: var(--brand-hover);
+}
+
+/* ---------- 右键菜单（Discord 原生深黑菜单） ---------- */
+.ctxmenu {
+  position: absolute;
+  z-index: 60;
+  min-width: 164px;
+  padding: 6px;
+  background: var(--menu-bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.35);
+  display: none;
+}
+
+.ctxmenu.show {
+  display: block;
+}
+
+.ctxmenu button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: #dbdee1;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.ctxmenu button:hover {
+  background: var(--brand-hover);
+  color: #fff;
+}
+
+.ctxmenu button.danger {
+  color: var(--danger-text);
+}
+
+.ctxmenu button.danger:hover {
+  background: var(--danger);
+  color: #fff;
+}
+
+.ctxmenu .sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--border-subtle);
+}
+
+/* ---------- Toast ---------- */
+.toasts {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+  pointer-events: none;
+  max-width: calc(100% - 24px);
+}
+
+.toast {
+  padding: 7px 12px;
+  border-radius: 4px;
+  background: var(--menu-bg);
+  border: 1px solid var(--border-subtle);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.toast.err {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+}
+
+/* ---------- 拖拽排序 ---------- */
+.account.dragging,
+.rail-group.dragging {
+  opacity: 0.4;
+}
+
+.drop-line {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  height: 2px;
+  background: var(--brand);
+  border-radius: 1px;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 6;
+}
+
+.drop-line.show {
+  opacity: 1;
+}
+
+.rail.acc-dragging .rail-group {
+  outline: 1px dashed var(--border-subtle);
+  outline-offset: 2px;
+}
+
+.rail-group.drop-target {
+  border-radius: 12px;
+  background: var(--brand);
+  color: #fff;
+  outline: 0 !important;
+}
