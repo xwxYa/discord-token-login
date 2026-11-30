@@ -151,11 +151,9 @@ function renderAccounts() {
   const box = $("#accounts");
   box.innerHTML = "";
   const g = groups.find(x => x.name === selectedgroup);
-  $("#groupTitle").textContent = g ? g.name : "No Group";
-  $("#groupCount").textContent = g ? String(g.accounts.length) : "0";
 
   if (!g || !g.accounts.length) {
-    box.innerHTML = '<div class="empty">' + ICON_USER + "<span>No accounts in this group</span></div>";
+    box.innerHTML = '<div class="empty">' + ICON_USER + "<span>No accounts yet</span></div>";
     return;
   }
 
@@ -206,7 +204,7 @@ function resetModal(m) {
 }
 
 function setBackdropInert(on) {
-  [".rail", ".main"].forEach(sel => {
+  [".topbar", ".layout"].forEach(sel => {
     const el = $(sel);
     if (!el) return;
     if (on) el.setAttribute("inert", "");

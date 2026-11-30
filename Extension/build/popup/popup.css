@@ -1,22 +1,24 @@
 :root {
   color-scheme: dark;
-  --rail-bg: #1e1f22;
-  --bg: #313338;
-  --surface: #2b2d31;
-  --surface-hover: #383a40;
-  --surface-active: #404249;
-  --input-bg: #1e1f22;
-  --menu-bg: #111214;
-  --border: #26282c;
-  --border-subtle: #3f4147;
-  --text: #f2f3f5;
-  --text-muted: #949ba4;
-  --text-dim: #72767d;
-  --brand: #5865f2;
-  --brand-hover: #4752c4;
-  --green: #23a55a;
-  --danger: #da373c;
-  --danger-text: #f23f42;
+  --bg: #121316;
+  --rail-bg: #16181c;
+  --surface: #1a1c1e;
+  --surface-2: #24262a;
+  --surface-3: #2c2f35;
+  --line: #2d3138;
+  --line-strong: #4a505c;
+  --fg: #e2e5ea;
+  --muted: #9aa1ad;
+  --faint: #6c727f;
+  --accent: #a7c8ff;
+  --accent-soft: rgba(167, 200, 255, 0.18);
+  --on-accent: #002973;
+  --fab-bg: #053f9b;
+  --fab-fg: #d3e4ff;
+  --error: #ffafa5;
+  --on-error: #620004;
+  --scrim: rgba(0, 0, 0, 0.62);
+  --menu-bg: #1c1e22;
 }
 
 * {
@@ -27,14 +29,13 @@
 
 html,
 body {
-  width: 380px;
-  height: 480px;
+  width: 400px;
+  height: 500px;
   overflow: hidden;
   background: var(--bg);
-  color: var(--text);
-  font-family: "gg sans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  color: var(--fg);
+  font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
   font-size: 14px;
-  line-height: 1.4;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -45,212 +46,38 @@ textarea {
   color: inherit;
 }
 
+::selection {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
 .popup {
   position: relative;
   width: 100%;
   height: 100%;
-  display: flex;
   background: var(--bg);
-}
-
-/* ---------- 左侧分组栏（Discord 原生服务器栏风格） ---------- */
-.rail {
-  width: 60px;
-  flex: 0 0 60px;
-  background: var(--rail-bg);
   display: flex;
   flex-direction: column;
-  align-items: center;
-  padding: 10px 0;
-  gap: 8px;
-}
-
-.groups {
-  width: 100%;
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  scrollbar-width: none;
-}
-
-.groups::-webkit-scrollbar {
-  display: none;
-}
-
-.rail-sep {
-  width: 28px;
-  height: 2px;
-  border-radius: 1px;
-  background: var(--border-subtle);
-  flex: 0 0 auto;
-}
-
-.rail-group {
-  position: relative;
-  width: 40px;
-  height: 40px;
-  flex: 0 0 40px;
-  border: 0;
-  border-radius: 50%;
-  background: var(--bg);
-  color: #dbdee1;
-  font-size: 15px;
-  font-weight: 600;
-  cursor: pointer;
-  display: grid;
-  place-items: center;
-  transition: border-radius 0.12s ease, background-color 0.12s ease, color 0.12s ease;
-}
-
-.rail-group .indicator {
-  position: absolute;
-  left: -10px;
-  width: 4px;
-  height: 0;
-  border-radius: 0 4px 4px 0;
-  background: var(--text);
-  transition: height 0.12s ease;
-}
-
-.rail-group:hover {
-  border-radius: 12px;
-  background: var(--brand);
-  color: #fff;
-}
-
-.rail-group:hover .indicator {
-  height: 16px;
-}
-
-.rail-group.active {
-  border-radius: 12px;
-  background: var(--brand);
-  color: #fff;
-}
-
-.rail-group.active .indicator {
-  height: 32px;
-}
-
-.rail-add {
-  width: 40px;
-  height: 40px;
-  flex: 0 0 40px;
-  border: 0;
-  border-radius: 50%;
-  background: var(--bg);
-  color: var(--green);
-  cursor: pointer;
-  display: grid;
-  place-items: center;
-  transition: border-radius 0.12s ease, background-color 0.12s ease, color 0.12s ease;
-}
-
-.rail-add svg {
-  width: 20px;
-  height: 20px;
-  fill: currentColor;
-}
-
-.rail-add:hover {
-  border-radius: 12px;
-  background: var(--green);
-  color: #fff;
-}
-
-/* ---------- 左侧分组 Tooltip ---------- */
-.tip {
-  position: absolute;
-  left: 68px;
-  z-index: 30;
-  transform: translateY(-50%);
-  background: var(--menu-bg);
-  color: var(--text);
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-  padding: 5px 9px;
-  border-radius: 4px;
-  border: 1px solid var(--border);
-  opacity: 0;
-  pointer-events: none;
-}
-
-.tip.show {
-  opacity: 1;
-}
-
-/* ---------- 右侧主内容区 ---------- */
-.main {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  background: var(--bg);
-}
-
-.topbar {
-  height: 44px;
-  flex: 0 0 44px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 12px;
-  border-bottom: 1px solid var(--border);
-}
-
-.topbar-title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.group-title {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text);
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.group-count {
-  font-size: 12px;
-  color: var(--text-muted);
-  background: var(--surface);
-  padding: 1px 6px;
-  border-radius: 999px;
-}
-
-.btn-add {
-  display: inline-flex;
+/* ---------- 顶栏 ---------- */
+.topbar {
+  height: 46px;
+  flex: 0 0 46px;
+  display: flex;
   align-items: center;
-  gap: 4px;
-  height: 28px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 4px;
-  background: var(--brand);
-  color: #fff;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
+  justify-content: center;
+  padding: 0 12px;
+  background: var(--rail-bg);
+  border-bottom: 1px solid var(--line);
 }
 
-.btn-add svg {
-  width: 15px;
-  height: 15px;
-  fill: currentColor;
-}
-
-.btn-add:hover {
-  background: var(--brand-hover);
+.topbar h1 {
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  color: var(--fg);
 }
 
 /* ---------- Firefox 权限提示条 ---------- */
@@ -259,11 +86,11 @@ textarea {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 8px 12px;
+  padding: 8px 14px;
   background: var(--surface);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--line);
   font-size: 12px;
-  color: var(--text-muted);
+  color: var(--muted);
 }
 
 .perm-bar[hidden] {
@@ -273,23 +100,159 @@ textarea {
 .btn-perm {
   flex: 0 0 auto;
   border: 0;
-  border-radius: 4px;
-  background: var(--brand);
-  color: #fff;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
   font-size: 12px;
-  font-weight: 600;
-  padding: 4px 10px;
+  font-weight: 700;
+  padding: 4px 12px;
   cursor: pointer;
 }
 
 .btn-perm:hover {
-  background: var(--brand-hover);
+  filter: brightness(1.06);
 }
 
-/* ---------- 账号列表 ---------- */
-.content {
+/* ---------- 主体布局 ---------- */
+.layout {
+  position: relative;
   flex: 1;
   min-height: 0;
+  display: flex;
+}
+
+/* ---------- 左侧分组栏 ---------- */
+.rail {
+  width: 58px;
+  flex: 0 0 58px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 0 10px;
+  gap: 8px;
+  background: var(--rail-bg);
+  border-right: 1px solid var(--line);
+}
+
+.groups {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+}
+
+.groups::-webkit-scrollbar {
+  display: none;
+}
+
+.rail-spacer {
+  flex: 1;
+}
+
+.rail-group {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface-3);
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.rail-group .indicator {
+  position: absolute;
+  left: -9px;
+  width: 3px;
+  height: 0;
+  border-radius: 0 999px 999px 0;
+  background: var(--accent);
+  transition: height 0.14s ease;
+}
+
+.rail-group:hover:not(.active) {
+  background: var(--fab-bg);
+  color: var(--fab-fg);
+}
+
+.rail-group:hover .indicator {
+  height: 14px;
+}
+
+.rail-group.active {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.rail-group.active .indicator {
+  height: 24px;
+}
+
+.rail-btn {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--fg);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease, border-radius 0.14s ease;
+}
+
+.rail-btn svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+
+.rail-btn:hover {
+  border-radius: 14px;
+  background: var(--accent);
+  border-color: transparent;
+  color: var(--on-accent);
+}
+
+/* ---------- 左侧分组 Tooltip ---------- */
+.tip {
+  position: absolute;
+  left: 66px;
+  z-index: 35;
+  transform: translateY(-50%);
+  background: var(--menu-bg);
+  border: 1px solid var(--line-strong);
+  color: var(--fg);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  padding: 5px 10px;
+  border-radius: 8px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.tip.show {
+  opacity: 1;
+}
+
+/* ---------- 账号卡片区 ---------- */
+.content {
+  position: relative;
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
 }
@@ -298,12 +261,12 @@ textarea {
   flex: 1;
   overflow-y: auto;
   position: relative;
-  padding: 8px;
+  padding: 12px 14px 72px 12px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 10px;
   scrollbar-width: thin;
-  scrollbar-color: #1a1b1e transparent;
+  scrollbar-color: var(--line-strong) transparent;
 }
 
 .account-list::-webkit-scrollbar {
@@ -311,8 +274,8 @@ textarea {
 }
 
 .account-list::-webkit-scrollbar-thumb {
-  background: #1a1b1e;
-  border-radius: 3px;
+  background: var(--line-strong);
+  border-radius: 999px;
 }
 
 .account-list::-webkit-scrollbar-track {
@@ -320,49 +283,55 @@ textarea {
 }
 
 .account {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
-  border-radius: 6px;
+  position: relative;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
   cursor: pointer;
   user-select: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
 }
 
 .account:hover {
-  background: var(--surface-hover);
+  background: var(--surface-2);
+  border-color: var(--line-strong);
 }
 
 .account:active {
-  background: var(--surface-active);
+  background: var(--surface-3);
 }
 
 .avatar {
-  width: 34px;
-  height: 34px;
-  flex: 0 0 34px;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
   border-radius: 50%;
   object-fit: cover;
   display: block;
-  background: var(--surface);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
 }
 
 .avatar.fallback {
   display: grid;
   place-items: center;
-  color: var(--text-muted);
+  color: var(--muted);
 }
 
 .avatar.fallback svg {
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   fill: currentColor;
 }
 
 .account .name {
   font-size: 14px;
-  font-weight: 500;
-  color: var(--text);
+  font-weight: 600;
+  color: var(--fg);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -370,19 +339,51 @@ textarea {
 
 .empty {
   margin: auto;
+  text-align: center;
+  color: var(--faint);
+  font-size: 13px;
+  font-weight: 600;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  color: var(--text-dim);
-  font-size: 13px;
+  gap: 10px;
 }
 
 .empty svg {
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   fill: currentColor;
-  opacity: 0.7;
+  opacity: 0.75;
+}
+
+/* ---------- 右下角添加账号按钮 ---------- */
+.fab {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  z-index: 5;
+  width: 46px;
+  height: 46px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--fab-bg);
+  color: var(--fab-fg);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.fab svg {
+  width: 22px;
+  height: 22px;
+  fill: currentColor;
+}
+
+.fab:hover {
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 /* ---------- Modal ---------- */
@@ -390,7 +391,7 @@ textarea {
   position: absolute;
   inset: 0;
   z-index: 40;
-  background: rgba(0, 0, 0, 0.65);
+  background: var(--scrim);
   display: none;
 }
 
@@ -403,11 +404,12 @@ textarea {
   left: 50%;
   top: 50%;
   z-index: 50;
-  width: 324px;
+  width: 328px;
   transform: translate(-50%, -50%);
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
   overflow: hidden;
   display: none;
 }
@@ -417,25 +419,29 @@ textarea {
 }
 
 .modal-header {
+  position: relative;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 14px 16px 10px;
+  justify-content: center;
+  padding: 18px 42px 12px;
 }
 
 .modal-header h2 {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--fg);
 }
 
 .modal-close {
-  width: 26px;
-  height: 26px;
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  width: 28px;
+  height: 28px;
   border: 0;
-  border-radius: 4px;
+  border-radius: 50%;
   background: transparent;
-  color: var(--text-muted);
+  color: var(--muted);
   cursor: pointer;
   display: grid;
   place-items: center;
@@ -448,21 +454,21 @@ textarea {
 }
 
 .modal-close:hover {
-  background: var(--surface-hover);
-  color: var(--text);
+  background: var(--surface-3);
+  color: var(--fg);
 }
 
 .modal-body {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 4px 16px 16px;
+  padding: 2px 18px 18px;
 }
 
 .field-label {
   font-size: 12px;
   font-weight: 600;
-  color: var(--text-muted);
+  color: var(--muted);
 }
 
 .field {
@@ -476,12 +482,12 @@ textarea {
   width: 100%;
   flex: 1;
   min-width: 0;
-  background: var(--input-bg);
-  border: 1px solid transparent;
-  border-radius: 4px;
-  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--fg);
   font-size: 13px;
-  padding: 9px 10px;
+  padding: 10px 12px;
   outline: none;
 }
 
@@ -494,51 +500,56 @@ textarea {
 
 .field input::placeholder,
 .modal-body textarea::placeholder {
-  color: var(--text-dim);
+  color: var(--faint);
 }
 
 .field input:focus,
 .modal-body textarea:focus {
-  border-color: var(--brand);
+  border-color: var(--accent);
 }
 
 .preview {
-  width: 36px;
-  height: 36px;
-  flex: 0 0 36px;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
   border-radius: 50%;
-  border: 1px solid var(--border-subtle);
-  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  background: var(--surface-2);
   display: grid;
   place-items: center;
   overflow: hidden;
 }
 
+.preview.has {
+  border-color: var(--accent);
+}
+
 .preview .avatar {
   width: 100%;
   height: 100%;
+  border: 0;
 }
 
 .btn-mini {
   flex: 0 0 auto;
-  height: 36px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 4px;
-  background: var(--surface-hover);
-  color: var(--text);
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  color: var(--accent);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
+  padding: 10px 12px;
+  border-radius: 999px;
   cursor: pointer;
   white-space: nowrap;
 }
 
 .btn-mini:hover:not(:disabled) {
-  background: #4e5058;
+  background: var(--accent-soft);
+  border-color: var(--accent);
 }
 
 .btn-mini:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: default;
 }
 
@@ -554,55 +565,55 @@ textarea {
 
 .import-hint {
   font-size: 12px;
-  color: var(--text-muted);
+  color: var(--muted);
 }
 
 .modal-footer {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
-  padding: 12px 16px;
-  background: var(--surface);
+  padding: 12px 18px;
+  background: var(--surface-2);
+  border-top: 1px solid var(--line);
 }
 
 .btn {
   border: 0;
-  border-radius: 4px;
-  padding: 8px 14px;
-  font-size: 13px;
-  font-weight: 600;
   cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 9px 18px;
+  border-radius: 999px;
 }
 
 .btn.ghost {
   background: transparent;
-  color: var(--text-muted);
+  color: var(--accent);
 }
 
 .btn.ghost:hover {
-  color: var(--text);
-  text-decoration: underline;
+  background: var(--accent-soft);
 }
 
 .btn.primary {
-  background: var(--brand);
-  color: #fff;
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .btn.primary:hover {
-  background: var(--brand-hover);
+  filter: brightness(1.06);
 }
 
-/* ---------- 右键菜单（Discord 原生深黑菜单） ---------- */
+/* ---------- 右键菜单 ---------- */
 .ctxmenu {
   position: absolute;
   z-index: 60;
-  min-width: 164px;
-  padding: 6px;
+  min-width: 170px;
+  padding: 5px;
   background: var(--menu-bg);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
   display: none;
 }
 
@@ -614,40 +625,38 @@ textarea {
   display: block;
   width: 100%;
   text-align: left;
-  padding: 7px 9px;
+  padding: 8px 11px;
   border: 0;
-  border-radius: 3px;
+  border-radius: 8px;
   background: transparent;
-  color: #dbdee1;
+  color: var(--fg);
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
 }
 
 .ctxmenu button:hover {
-  background: var(--brand-hover);
-  color: #fff;
+  background: var(--surface-3);
 }
 
 .ctxmenu button.danger {
-  color: var(--danger-text);
+  color: var(--error);
 }
 
 .ctxmenu button.danger:hover {
-  background: var(--danger);
-  color: #fff;
+  background: rgba(255, 175, 165, 0.14);
 }
 
 .ctxmenu .sep {
   height: 1px;
-  margin: 4px 6px;
-  background: var(--border-subtle);
+  margin: 4px 8px;
+  background: var(--line);
 }
 
 /* ---------- Toast ---------- */
 .toasts {
   position: absolute;
-  bottom: 12px;
+  top: 54px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 70;
@@ -656,24 +665,24 @@ textarea {
   gap: 6px;
   align-items: center;
   pointer-events: none;
-  max-width: calc(100% - 24px);
+  max-width: calc(100% - 28px);
 }
 
 .toast {
-  padding: 7px 12px;
-  border-radius: 4px;
-  background: var(--menu-bg);
-  border: 1px solid var(--border-subtle);
-  color: var(--text);
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  border: 1px solid var(--line-strong);
+  color: var(--fg);
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 700;
   white-space: nowrap;
 }
 
 .toast.err {
-  background: var(--danger);
-  border-color: var(--danger);
-  color: #fff;
+  background: var(--error);
+  border-color: var(--error);
+  color: var(--on-error);
 }
 
 /* ---------- 拖拽排序 ---------- */
@@ -684,11 +693,11 @@ textarea {
 
 .drop-line {
   position: absolute;
-  left: 8px;
-  right: 8px;
+  left: 12px;
+  right: 14px;
   height: 2px;
-  background: var(--brand);
-  border-radius: 1px;
+  background: var(--accent);
+  border-radius: 2px;
   opacity: 0;
   pointer-events: none;
   z-index: 6;
@@ -699,13 +708,12 @@ textarea {
 }
 
 .rail.acc-dragging .rail-group {
-  outline: 1px dashed var(--border-subtle);
+  outline: 1px solid var(--accent-soft);
   outline-offset: 2px;
 }
 
 .rail-group.drop-target {
-  border-radius: 12px;
-  background: var(--brand);
-  color: #fff;
+  background: var(--accent);
+  color: var(--on-accent);
   outline: 0 !important;
 }
